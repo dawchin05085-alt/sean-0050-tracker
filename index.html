@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sean 0050追蹤器</title>
+<style>
+  :root{
+    --bg:#0e1116; --card:#161b22; --line:#262d36; --text:#e6edf3; --mute:#8b949e;
+    --up:#ff4d4f; --down:#22c55e; --flat:#c9d1d9; --accent:#38bdf8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 18px 48px}
+  header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+  h1{font-size:20px;margin:0;font-weight:600}
+  .updated{color:var(--mute);font-size:13px}
+  .hero{margin:22px 0 18px;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:16px}
+  .hero .label{color:var(--mute);font-size:14px}
+  .hero .pl{font-size:46px;font-weight:700;letter-spacing:-.5px;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+  .hero .pct{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:20px}
+  @media(min-width:620px){.grid{grid-template-columns:repeat(4,1fr)}}
+  .stat{background:#0f141a;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .stat .k{color:var(--mute);font-size:12px}
+  .stat .v{font-size:18px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 12px;font-weight:600}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{padding:10px 6px;text-align:right;font-size:14px;border-bottom:1px solid var(--line)}
+  th{color:var(--mute);font-weight:500;font-size:12px}
+  th:first-child,td:first-child{text-align:left}
+  td .sub{display:block;color:var(--mute);font-size:12px}
+  .up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--flat)}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-bottom:6px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:5px}
+  svg text{fill:var(--mute);font-size:11px}
+  .tabs{display:flex;gap:6px;margin-bottom:10px}
+  .tabs button{background:#0f141a;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer}
+  .tabs button.on{color:var(--text);border-color:var(--accent)}
+  footer{color:var(--mute);font-size:12px;line-height:1.7;margin-top:20px}
+  .err{color:var(--up);padding:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">Sean 0050追蹤器</h1>
+    <span class="updated" id="updated">載入中…</span>
+  </header>
+
+  <section class="hero">
+    <div class="label">目前損益（已扣賣出手續費與證交稅）</div>
+    <div class="pl" id="pl">—</div>
+    <div class="pct" id="pct">—</div>
+    <div class="grid">
+      <div class="stat"><div class="k">股票市值</div><div class="v" id="mv">—</div></div>
+      <div class="stat"><div class="k">總成本</div><div class="v" id="cost">—</div></div>
+      <div class="stat"><div class="k">今日損益</div><div class="v" id="today">—</div></div>
+      <div class="stat"><div class="k">損益平衡點</div><div class="v" id="be">—</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>持股明細</h2>
+    <table>
+      <thead><tr><th>名稱</th><th>市價<br>均價</th><th>股數</th><th>損益<br>報酬率</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>損益走勢（以每日收盤價估算）</h2>
+    <div class="tabs" id="tabs">
+      <button data-d="22">1 個月</button><button data-d="66" class="on">3 個月</button><button data-d="999">全部</button>
+    </div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>假設當日賣出的損益</span><span><i style="background:var(--mute)"></i>損益兩平</span></div>
+    <div id="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2>股價 vs 成本</h2>
+    <div class="legend"><span><i style="background:var(--accent)"></i>收盤價</span><span><i style="background:#f59e0b"></i>均價</span><span><i style="background:var(--mute)"></i>損益平衡點</span></div>
+    <div id="chart2"></div>
+  </section>
+
+  <footer>
+    股價來源：臺灣證券交易所（盤中約每 15 分鐘更新，非即時報價）。<br>
+    損益計算比照券商 App：市值 − 賣出手續費（0.1425%）− 證交稅（ETF 0.1%、個股 0.3%）− 總成本。不含股利。<br>
+    僅供參考，不構成投資建議。
+  </footer>
+</div>
+
+<script>
+const fmt = (n, d=0) => n.toLocaleString('zh-TW', {minimumFractionDigits:d, maximumFractionDigits:d});
+const signed = (n, d=0) => (n > 0 ? '+' : '') + fmt(n, d);
+const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
+
+// 比照券商：手續費、證交稅各自四捨五入（最低手續費 20 元）
+function sellCosts(mv, h, cfg){
+  const fee = Math.max(20, Math.floor(mv * cfg.fee_rate * (cfg.fee_discount ?? 1)));
+  const taxRate = h.type === 'etf' ? 0.001 : 0.003;
+  const tax = Math.floor(mv * taxRate);
+  return fee + tax;
+}
+function netPL(price, h, cfg){
+  const mv = Math.round(price * h.shares);
+  return mv - sellCosts(mv, h, cfg) - h.total_cost;
+}
+function tick(p){ // 台股升降單位（ETF 與個股不同）
+  return p < 10 ? 0.01 : p < 50 ? (0.01) : p < 100 ? 0.05 : p < 500 ? 0.1 : p < 1000 ? 0.5 : 1;
+}
+function tickStock(p){
+  return p < 10 ? 0.01 : p < 50 ? 0.05 : p < 100 ? 0.1 : p < 500 ? 0.5 : p < 1000 ? 1 : 5;
+}
+function breakeven(h, cfg){
+  const taxRate = h.type === 'etf' ? 0.001 : 0.003;
+  const raw = h.total_cost / (h.shares * (1 - cfg.fee_rate * (cfg.fee_discount ?? 1) - taxRate));
+  const t = h.type === 'etf' ? tick(raw) : tickStock(raw);
+  return Math.ceil(raw / t - 1e-9) * t;
+}
+
+function lineChart(el, series, opts){
+  const W = 700, H = 230, pl = 56, pr = 12, pt = 12, pb = 26;
+  const all = series.flatMap(s => s.pts.map(p => p.y));
+  let min = Math.min(...all), max = Math.max(...all);
+  const pad = (max - min) * 0.08 || Math.abs(max) * 0.05 || 1;
+  min -= pad; max += pad;
+  const n = series[0].pts.length;
+  const x = i => pl + (W - pl - pr) * (n === 1 ? 0.5 : i / (n - 1));
+  const y = v => pt + (H - pt - pb) * (1 - (v - min) / (max - min));
+  let g = '';
+  for (let k = 0; k <= 4; k++){
+    const v = min + (max - min) * k / 4, yy = y(v);
+    g += `<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="#262d36"/>`;
+    g += `<text x="${pl-6}" y="${yy+4}" text-anchor="end">${opts.yfmt(v)}</text>`;
+  }
+  const labels = series[0].pts;
+  [0, Math.floor((n-1)/2), n-1].forEach(i => {
+    if (labels[i]) g += `<text x="${x(i)}" y="${H-6}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}">${labels[i].x.slice(5)}</text>`;
+  });
+  for (const s of series){
+    const d = s.pts.map((p,i) => `${i?'L':'M'}${x(i).toFixed(1)},${y(p.y).toFixed(1)}`).join('');
+    if (s.fill){
+      g += `<path d="${d}L${x(n-1)},${y(Math.max(min,Math.min(max,0)))}L${x(0)},${y(Math.max(min,Math.min(max,0)))}Z" fill="${s.color}" opacity=".10"/>`;
+    }
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.w||2}" ${s.dash?'stroke-dasharray="4 4"':''}/>`;
+  }
+  const last = series[0].pts[n-1];
+  g += `<circle cx="${x(n-1)}" cy="${y(last.y)}" r="3.5" fill="${series[0].color}"/>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" style="display:block">${g}</svg>`;
+}
+
+async function main(){
+  const bust = '?t=' + Date.now();
+  const [cfg, px] = await Promise.all([
+    fetch('data/holdings.json' + bust).then(r => r.json()),
+    fetch('data/prices.json' + bust).then(r => r.json()),
+  ]);
+  document.title = cfg.title;
+  document.getElementById('title').textContent = cfg.title;
+  const up = new Date(px.updated_at);
+  document.getElementById('updated').textContent =
+    '更新於 ' + up.toLocaleString('zh-TW', {timeZone:'Asia/Taipei', hour12:false, month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'});
+
+  let totMV = 0, totCost = 0, totPL = 0, totToday = 0, rows = '';
+  for (const h of cfg.holdings){
+    const q = px.quotes[h.code]; if (!q || !q.price) continue;
+    const mv = Math.round(q.price * h.shares);
+    const pl = netPL(q.price, h, cfg);
+    const pct = pl / h.total_cost * 100;
+    const today = q.prev_close ? Math.round((q.price - q.prev_close) * h.shares) : 0;
+    totMV += mv; totCost += h.total_cost; totPL += pl; totToday += today;
+    const chg = q.prev_close ? q.price - q.prev_close : 0;
+    rows += `<tr>
+      <td>${h.name}<span class="sub">${h.code}</span></td>
+      <td><span class="${cls(chg)}">${fmt(q.price,2)}</span><span class="sub">${fmt(h.avg_cost,2)}</span></td>
+      <td>${fmt(h.shares)}</td>
+      <td><span class="${cls(pl)}">${signed(pl)}</span><span class="sub ${cls(pl)}">${signed(pct,2)}%</span></td>
+    </tr>`;
+  }
+  document.getElementById('rows').innerHTML = rows;
+  const elPL = document.getElementById('pl');
+  elPL.textContent = signed(totPL); elPL.className = 'pl ' + cls(totPL);
+  const elPct = document.getElementById('pct');
+  elPct.textContent = signed(totPL / totCost * 100, 2) + '%'; elPct.className = 'pct ' + cls(totPL);
+  document.getElementById('mv').textContent = fmt(totMV);
+  document.getElementById('cost').textContent = fmt(totCost);
+  const elT = document.getElementById('today');
+  elT.textContent = signed(totToday); elT.className = 'v ' + cls(totToday);
+  document.getElementById('be').textContent =
+    cfg.holdings.length === 1 ? fmt(breakeven(cfg.holdings[0], cfg), 2) : '—';
+
+  // 歷史損益（所有持股合計）
+  const dates = [...new Set(cfg.holdings.flatMap(h => Object.keys(px.quotes[h.code]?.history || {})))].sort();
+  const last = {};
+  const full = dates.map(d => {
+    let s = 0;
+    for (const h of cfg.holdings){
+      const c = px.quotes[h.code]?.history?.[d]; if (c) last[h.code] = c;
+      if (last[h.code]) s += netPL(last[h.code], h, cfg);
+    }
+    return {x: d, y: s};
+  });
+
+  function draw(days){
+    const pts = full.slice(-days);
+    if (pts.length < 2) { document.getElementById('chart').innerHTML = '<div class="updated">資料累積中…</div>'; return; }
+    lineChart(document.getElementById('chart'), [
+      {pts, color:'#38bdf8', fill:true},
+      {pts: pts.map(p => ({x:p.x, y:0})), color:'#8b949e', w:1, dash:true},
+    ], {yfmt: v => (v/1000).toFixed(0) + 'k'});
+    if (cfg.holdings.length === 1){
+      const h = cfg.holdings[0], hist = px.quotes[h.code].history;
+      const pp = Object.entries(hist).slice(-days).map(([x,y]) => ({x,y}));
+      const be = breakeven(h, cfg);
+      lineChart(document.getElementById('chart2'), [
+        {pts: pp, color:'#38bdf8'},
+        {pts: pp.map(p => ({x:p.x, y:h.avg_cost})), color:'#f59e0b', w:1.5},
+        {pts: pp.map(p => ({x:p.x, y:be})), color:'#8b949e', w:1, dash:true},
+      ], {yfmt: v => v.toFixed(1)});
+    } else {
+      document.getElementById('chart2').closest('.card').style.display = 'none';
+    }
+  }
+  document.getElementById('tabs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+    draw(+b.dataset.d);
+  });
+  draw(66);
+}
+main().catch(e => {
+  document.querySelector('.wrap').insertAdjacentHTML('beforeend', `<div class="err">讀取資料失敗：${e.message}</div>`);
+});
+setInterval(() => location.reload(), 5 * 60 * 1000);
+</script>
+</body>
+</html>
