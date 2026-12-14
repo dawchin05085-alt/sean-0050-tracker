@@ -1,0 +1,17 @@
+{
+  "owner": "Sean",
+  "title": "Sean 0050追蹤器",
+  "fee_rate": 0.001425,
+  "fee_discount": 1.0,
+  "holdings": [
+    {
+      "code": "0050",
+      "name": "元大台灣50",
+      "market": "tse",
+      "type": "etf",
+      "shares": 5000,
+      "total_cost": 431118,
+      "avg_cost": 86.22
+    }
+  ]
+}
