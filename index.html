@@ -115,6 +115,11 @@ function tick(p){ // 台股升降單位（ETF 與個股不同）
 function tickStock(p){
   return p < 10 ? 0.01 : p < 50 ? 0.05 : p < 100 ? 0.1 : p < 500 ? 0.5 : p < 1000 ? 1 : 5;
 }
+function heldOn(h, d){ // 只計入 d 當天（含）以前買進的批次
+  if (!h.lots) return h;
+  const ls = h.lots.filter(l => !l.date || l.date <= d);
+  return {...h, shares: ls.reduce((a,l)=>a+l.shares,0), total_cost: ls.reduce((a,l)=>a+l.cost,0)};
+}
 function breakeven(h, cfg){
   const taxRate = h.type === 'etf' ? 0.001 : 0.003;
   const raw = h.total_cost / (h.shares * (1 - cfg.fee_rate * (cfg.fee_discount ?? 1) - taxRate));
@@ -171,7 +176,10 @@ async function main(){
     const mv = Math.round(q.price * h.shares);
     const pl = netPL(q.price, h, cfg);
     const pct = pl / h.total_cost * 100;
-    const today = q.prev_close ? Math.round((q.price - q.prev_close) * h.shares) : 0;
+    const qd = q.date ? `${q.date.slice(0,4)}-${q.date.slice(4,6)}-${q.date.slice(6)}` : '';
+    const today = q.prev_close ? (h.lots ? h.lots.reduce((a,l) =>
+      a + (l.date && l.date === qd ? Math.round(q.price * l.shares) - l.cost : Math.round((q.price - q.prev_close) * l.shares)), 0)
+      : Math.round((q.price - q.prev_close) * h.shares)) : 0;
     totMV += mv; totCost += h.total_cost; totPL += pl; totToday += today;
     const chg = q.prev_close ? q.price - q.prev_close : 0;
     rows += `<tr>
@@ -200,7 +208,7 @@ async function main(){
     let s = 0;
     for (const h of cfg.holdings){
       const c = px.quotes[h.code]?.history?.[d]; if (c) last[h.code] = c;
-      if (last[h.code]) s += netPL(last[h.code], h, cfg);
+      if (last[h.code]) s += netPL(last[h.code], heldOn(h, d), cfg);
     }
     return {x: d, y: s};
   });
