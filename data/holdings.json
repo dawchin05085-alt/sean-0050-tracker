@@ -9,9 +9,9 @@
       "name": "元大台灣50",
       "market": "tse",
       "type": "etf",
-      "shares": 10000,
-      "total_cost": 874746,
-      "avg_cost": 87.47,
+      "shares": 12000,
+      "total_cost": 1055750,
+      "avg_cost": 87.98,
       "lots": [
         {
           "date": null,
@@ -22,6 +22,11 @@
           "date": "2026-12-17",
           "shares": 5000,
           "cost": 443628
+        },
+        {
+          "date": "2026-12-30",
+          "shares": 2000,
+          "cost": 181004
         }
       ]
     }
